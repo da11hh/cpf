@@ -1,0 +1,148 @@
+Crie um sistema de verificação automática de candidatas usando Supabase e API DataJud do CNJ.
+
+REQUISITOS TÉCNICOS:
+
+1. TECNOLOGIAS:
+- Node.js com Express
+- Supabase Client (@supabase/supabase-js)
+- Integração com API DataJud (CNJ)
+- Ambiente: Replit
+
+2. ESTRUTURA DO BANCO (Supabase):
+Tabela existente: "candidatas"
+Campos:
+- id (UUID, primary key)
+- nome (text)
+- cpf (text)
+- telefone (text)
+- email (text)
+- estado (text)
+- created_at (timestamp)
+- status_verificacao (text) - valores: 'pendente', 'processando', 'aprovada', 'rejeitada', 'revisar'
+- total_processos (integer, default 0)
+- processos_criminais (integer, default 0)
+- processos_civeis (integer, default 0)
+- processos_trabalhistas (integer, default 0)
+- detalhes_processos (jsonb)
+- ultima_consulta (timestamp)
+- motivo_rejeicao (text)
+
+3. FUNCIONALIDADES NECESSÁRIAS:
+
+A) ENDPOINT DE WEBHOOK (/api/verificar-candidata):
+- Recebe webhook do Supabase quando nova candidata é inserida
+- Extrai dados: id, nome, cpf da candidata
+- Chama função de verificação
+- Retorna status da operação
+
+B) FUNÇÃO DE VERIFICAÇÃO AUTOMÁTICA:
+- Consulta API DataJud em múltiplos tribunais:
+  * TJSP (api_publica_tjsp)
+  * TJRJ (api_publica_tjrj) 
+  * TJMG (api_publica_tjmg)
+  * TRF3 (api_publica_trf3)
+  * TRT2 (api_publica_trt2)
+
+- Para cada tribunal, buscar processos pelo NOME da candidata
+- API Key DataJud: "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
+- URL base: https://api-publica.datajud.cnj.jus.br/
+
+C) ANÁLISE DE PROCESSOS:
+Classificar processos encontrados por tipo:
+- Criminais: se classe ou assuntos contém "criminal", "penal"
+- Trabalhistas: se contém "trabalh"
+- Cíveis: demais casos
+
+D) REGRAS DE APROVAÇÃO:
+- REJEITADA se: processos_criminais > 0
+- REVISAR se: processos_trabalhistas > 5 OU total_processos > 20
+- APROVADA: nos demais casos
+
+E) ATUALIZAÇÃO NO SUPABASE:
+Após verificação, atualizar registro da candidata com:
+- status_verificacao (aprovada/rejeitada/revisar)
+- total_processos
+- processos_criminais
+- processos_civeis
+- processos_trabalhistas
+- detalhes_processos (JSON completo)
+- ultima_consulta (timestamp atual)
+- motivo_rejeicao (quando aplicável)
+
+4. ENDPOINTS ADICIONAIS:
+
+A) GET /api/candidatas
+- Listar todas candidatas com paginação
+- Filtros opcionais: status_verificacao, data
+
+B) GET /api/candidata/:id
+- Detalhes completos de uma candidata
+- Incluir histórico de processos
+
+C) POST /api/reverificar/:id
+- Permite reverificar uma candidata manualmente
+- Útil para casos de "revisar"
+
+D) GET /health
+- Endpoint para verificar se API está funcionando
+- Testar conexão com Supabase e DataJud
+
+5. VARIÁVEIS DE AMBIENTE (.env):
+Criar arquivo .env com:
+- SUPABASE_URL=
+- SUPABASE_SERVICE_ROLE_KEY=
+- DATAJUD_API_KEY=cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==
+- PORT=3000
+
+6. TRATAMENTO DE ERROS:
+- Try/catch em todas as operações
+- Logs detalhados no console
+- Respostas HTTP apropriadas (200, 400, 500)
+- Se API DataJud falhar, marcar como "erro" e não bloquear candidata
+
+7. MELHORIAS:
+- Rate limiting para evitar sobrecarga
+- Cache de consultas recentes (mesmo nome consultado em 24h)
+- Logs de auditoria (quem consultou, quando)
+- Retry automático em caso de falha na API
+
+8. ESTRUTURA DE ARQUIVOS:
+/
+├── index.js (servidor Express principal)
+├── controllers/
+│   └── candidataController.js (lógica de verificação)
+├── services/
+│   ├── datajudService.js (integração API DataJud)
+│   └── supabaseService.js (operações Supabase)
+├── utils/
+│   └── analisadorProcessos.js (classificação de processos)
+├── .env (variáveis de ambiente)
+├── package.json
+└── README.md (instruções de uso)
+
+9. INSTRUÇÕES DE TESTE:
+Incluir no README como:
+- Configurar variáveis de ambiente
+- Testar endpoint de verificação
+- Simular webhook do Supabase
+- Ver logs de processamento
+
+10. DASHBOARD/PAINEL:
+Criar uma página HTML simples em /dashboard que mostra:
+- Lista de candidatas com status
+- Filtros por status (todas/aprovadas/rejeitadas/revisar/pendentes)
+- Detalhes ao clicar em uma candidata
+- Atualização em tempo real (polling a cada 5 segundos)
+- Cores visuais:
+  * Verde: aprovada
+  * Vermelho: rejeitada  
+  * Amarelo: revisar
+  * Azul: processando
+  * Cinza: pendente
+
+IMPORTANTE:
+- Código limpo e bem comentado
+- Funções modulares e reutilizáveis
+- Validação de dados de entrada
+- Segurança: nunca expor chaves no frontend
+- Performance: consultas paralelas nos tribunais (Promise.all)
